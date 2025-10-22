@@ -277,8 +277,138 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Send email
-    const mailOptions = {
+    // Create thank you email template for the user
+    const createThankYouTemplate = (data: any) => {
+      return `
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Thank You - GMBF Global</title>
+          <style>
+            body {
+              font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+              line-height: 1.6;
+              color: #333;
+              background-color: #f8f9fa;
+              margin: 0;
+              padding: 20px;
+            }
+            .container {
+              max-width: 600px;
+              margin: 0 auto;
+              background: white;
+              border-radius: 12px;
+              box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+              overflow: hidden;
+            }
+            .header {
+              background: linear-gradient(135deg, #5fce7d 0%, #4fb86a 100%);
+              color: white;
+              padding: 40px 30px;
+              text-align: center;
+            }
+            .header h1 {
+              margin: 0;
+              font-size: 32px;
+              font-weight: 600;
+            }
+            .header p {
+              margin: 10px 0 0 0;
+              opacity: 0.9;
+              font-size: 18px;
+            }
+            .content {
+              padding: 40px;
+            }
+            .message {
+              font-size: 18px;
+              line-height: 1.8;
+              margin-bottom: 30px;
+              color: #555;
+            }
+            .highlight {
+              background: #f0f9ff;
+              border-left: 4px solid #5fce7d;
+              padding: 20px;
+              margin: 20px 0;
+              border-radius: 8px;
+            }
+            .footer {
+              background: #f8f9fa;
+              padding: 30px;
+              text-align: center;
+              color: #666;
+              font-size: 14px;
+            }
+            .contact-info {
+              background: #fff;
+              border: 1px solid #e5e7eb;
+              border-radius: 8px;
+              padding: 20px;
+              margin: 20px 0;
+            }
+            .contact-info h3 {
+              color: #5fce7d;
+              margin-top: 0;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <h1>🎉 Thank You!</h1>
+              <p>GMBF Global Membership Application</p>
+            </div>
+            
+            <div class="content">
+              <div class="message">
+                Dear <strong>${data.firstName} ${data.lastName}</strong>,
+              </div>
+              
+              <div class="message">
+                Thank you for submitting your membership application to GMBF Global. We have successfully received your application and are excited about the possibility of welcoming you to our community.
+              </div>
+
+              <div class="highlight">
+                <strong>What happens next?</strong><br>
+                Our team will review your application and contact you within 2-3 business days to discuss the next steps in the membership process.
+              </div>
+
+              <div class="contact-info">
+                <h3>📋 Application Summary</h3>
+                <p><strong>Name:</strong> ${data.firstName} ${data.lastName}</p>
+                <p><strong>Company:</strong> ${data.companyName}</p>
+                <p><strong>Industry:</strong> ${data.primaryIndustry}</p>
+                <p><strong>Email:</strong> ${data.email}</p>
+                <p><strong>Phone:</strong> ${data.phone}</p>
+                <p><strong>Application Date:</strong> ${new Date().toLocaleDateString('en-US', {
+                  weekday: 'long',
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric'
+                })}</p>
+              </div>
+
+              <div class="message">
+                If you have any questions or need to update your application, please don't hesitate to contact us.
+              </div>
+            </div>
+
+            <div class="footer">
+              <p><strong>GMBF Global</strong></p>
+              <p>For any enquiries, please write to <a href="mailto:membership@gmbfglobal.com" style="color: #5fce7d;">membership@gmbfglobal.com</a></p>
+              <p>This is an automated confirmation email. Please do not reply to this message.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `;
+    };
+
+    // Send email to team
+    const teamMailOptions = {
       from: process.env.SMTP_FROM,
       to: allRecipients.join(', '),
       subject: `🎉 New Membership Application - ${data.firstName} ${data.lastName} (${data.companyName})`,
@@ -286,7 +416,19 @@ export async function POST(request: NextRequest) {
       attachments: attachments.length > 0 ? attachments : undefined,
     };
 
-    await transporter.sendMail(mailOptions);
+    // Send thank you email to user
+    const userMailOptions = {
+      from: process.env.SMTP_FROM,
+      to: data.email,
+      subject: `🎉 Thank You - GMBF Global Membership Application Received`,
+      html: createThankYouTemplate(data),
+    };
+
+    // Send both emails
+    await Promise.all([
+      transporter.sendMail(teamMailOptions),
+      transporter.sendMail(userMailOptions)
+    ]);
 
     return NextResponse.json(
       { 
